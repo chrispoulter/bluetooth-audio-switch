@@ -80,7 +80,7 @@ Requires Windows 10 version 2004 (build 19041) or later.
 
 ## Building
 
-Requires the [.NET 11 SDK](https://dotnet.microsoft.com/download).
+Requires the [.NET 11 SDK](https://dotnet.microsoft.com/download) (see [`global.json`](global.json) for the SDK version used locally and in CI).
 
 ```powershell
 dotnet build
