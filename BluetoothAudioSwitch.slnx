@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/Solution Items/">
     <File Path=".csharpierrc" />
+    <File Path=".github/dependabot.yml" />
     <File Path=".gitignore" />
     <File Path="dotnet-tools.json" />
     <File Path="global.json" />
