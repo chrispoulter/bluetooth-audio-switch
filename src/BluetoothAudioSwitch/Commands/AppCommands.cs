@@ -37,12 +37,13 @@ internal static class AppCommands
                 ConnectionAction.Disconnect
             ),
             BuildShortcut(bluetooth, shortcuts),
+            McpCommand.Build(bluetooth),
         };
 
         return root;
     }
 
-    private enum ConnectionAction
+    internal enum ConnectionAction
     {
         Connect,
         Disconnect,
@@ -54,7 +55,7 @@ internal static class AppCommands
             Description = "Device name (or a unique part of it), e.g. \"Chris's Buds4\".",
         };
 
-    private static Command BuildList(IBluetoothAudioService bluetooth)
+    internal static Command BuildList(IBluetoothAudioService bluetooth)
     {
         var all = new Option<bool>("--all", "-a")
         {
@@ -92,7 +93,7 @@ internal static class AppCommands
         return command;
     }
 
-    private static Command BuildConnectionCommand(
+    internal static Command BuildConnectionCommand(
         string name,
         string description,
         IBluetoothAudioService bluetooth,
@@ -146,7 +147,7 @@ internal static class AppCommands
         return command;
     }
 
-    private static Command BuildShortcut(
+    internal static Command BuildShortcut(
         IBluetoothAudioService bluetooth,
         IShortcutService shortcuts
     )
@@ -223,7 +224,7 @@ internal static class AppCommands
         return command;
     }
 
-    private static async Task<(PairedDevice? Device, int ExitCode)> FindDeviceAsync(
+    internal static async Task<(PairedDevice? Device, int ExitCode)> FindDeviceAsync(
         IBluetoothAudioService bluetooth,
         string name,
         TextWriter error,

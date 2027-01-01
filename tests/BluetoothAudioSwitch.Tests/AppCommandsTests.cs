@@ -1,6 +1,7 @@
 using System.CommandLine;
 using BluetoothAudioSwitch.Bluetooth;
 using BluetoothAudioSwitch.Commands;
+using ModelContextProtocol;
 
 namespace BluetoothAudioSwitch.Tests;
 
@@ -146,6 +147,26 @@ public class AppCommandsTests
             ],
             _shortcuts.Created
         );
+    }
+
+    [Fact]
+    public async Task Mcp_connects_matching_device()
+    {
+        await McpCommand.ConnectAsync(_bluetooth, "buds4", TestContext.Current.CancellationToken);
+
+        Assert.Equal(["connect Chris's Buds4"], _bluetooth.Calls);
+    }
+
+    [Fact]
+    public async Task Mcp_reports_matches_for_ambiguous_name()
+    {
+        var ex = await Assert.ThrowsAsync<McpException>(() =>
+            McpCommand.ConnectAsync(_bluetooth, "speaker", TestContext.Current.CancellationToken)
+        );
+
+        Assert.Contains("Kitchen Speaker", ex.Message);
+        Assert.Contains("Office Speaker", ex.Message);
+        Assert.Empty(_bluetooth.Calls);
     }
 
     private async Task<(int ExitCode, string Output, string Error)> RunAsync(params string[] args)
