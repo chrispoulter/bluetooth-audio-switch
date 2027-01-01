@@ -17,7 +17,12 @@ internal static class McpCommand
                 var options = new McpServerOptions
                 {
                     ServerInfo = new() { Name = "btaudio", Version = "1.0.0" },
-                    ToolCollection = [ConnectTool(bluetooth)],
+                    ToolCollection =
+                    [
+                        ListTool(bluetooth),
+                        ConnectTool(bluetooth),
+                        DisconnectTool(bluetooth),
+                    ],
                 };
 
                 await using var transport = new StdioServerTransport(options);
@@ -30,6 +35,18 @@ internal static class McpCommand
 
         return command;
     }
+
+    private static McpServerTool ListTool(IBluetoothAudioService bluetooth) =>
+        McpServerTool.Create(
+            (CancellationToken cancellationToken) => ListAsync(bluetooth, cancellationToken),
+            new()
+            {
+                Name = "list_devices",
+                Description =
+                    "List paired Bluetooth audio devices and whether each is connected to this PC.",
+                ReadOnly = true,
+            }
+        );
 
     private static McpServerTool ConnectTool(IBluetoothAudioService bluetooth) =>
         McpServerTool.Create(
@@ -44,9 +61,58 @@ internal static class McpCommand
             }
         );
 
+    private static McpServerTool DisconnectTool(IBluetoothAudioService bluetooth) =>
+        McpServerTool.Create(
+            (
+                [Description("Device name, or a unique part of it, e.g. \"buds4\".")] string name,
+                CancellationToken cancellationToken
+            ) => DisconnectAsync(bluetooth, name, cancellationToken),
+            new()
+            {
+                Name = "disconnect_device",
+                Description = "Disconnect a paired Bluetooth audio device from this PC.",
+            }
+        );
+
+    internal static async Task<string> ListAsync(
+        IBluetoothAudioService bluetooth,
+        CancellationToken cancellationToken
+    )
+    {
+        var devices = (await bluetooth.GetPairedDevicesAsync(cancellationToken))
+            .Where(d => d.IsAudio)
+            .Select(d => $"{d.Name}: {(d.IsConnected ? "Connected" : "Disconnected")}")
+            .ToList();
+
+        return devices.Count == 0
+            ? "No paired Bluetooth audio devices found."
+            : string.Join('\n', devices);
+    }
+
     internal static async Task<string> ConnectAsync(
         IBluetoothAudioService bluetooth,
         string name,
+        CancellationToken cancellationToken
+    )
+    {
+        var device = await InvokeAsync(bluetooth, name, bluetooth.Connect, cancellationToken);
+        return $"Connect request sent to {device.Name}. It can take a few seconds to connect.";
+    }
+
+    internal static async Task<string> DisconnectAsync(
+        IBluetoothAudioService bluetooth,
+        string name,
+        CancellationToken cancellationToken
+    )
+    {
+        var device = await InvokeAsync(bluetooth, name, bluetooth.Disconnect, cancellationToken);
+        return $"Disconnect request sent to {device.Name}. It can take a few seconds to disconnect.";
+    }
+
+    private static async Task<PairedDevice> InvokeAsync(
+        IBluetoothAudioService bluetooth,
+        string name,
+        Action<PairedDevice> action,
         CancellationToken cancellationToken
     )
     {
@@ -66,13 +132,13 @@ internal static class McpCommand
 
         try
         {
-            bluetooth.Connect(device);
+            action(device);
         }
         catch (BluetoothAudioException ex)
         {
             throw new McpException(ex.Message);
         }
 
-        return $"Connect request sent to {device.Name}. It can take a few seconds to connect.";
+        return device;
     }
 }

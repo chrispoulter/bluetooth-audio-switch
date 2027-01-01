@@ -150,6 +150,29 @@ public class AppCommandsTests
     }
 
     [Fact]
+    public async Task Mcp_lists_audio_devices_with_status()
+    {
+        var result = await McpCommand.ListAsync(_bluetooth, TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            "Chris's Buds4: Disconnected\nKitchen Speaker: Connected\nOffice Speaker: Disconnected",
+            result
+        );
+    }
+
+    [Fact]
+    public async Task Mcp_disconnects_matching_device()
+    {
+        await McpCommand.DisconnectAsync(
+            _bluetooth,
+            "kitchen",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(["disconnect Kitchen Speaker"], _bluetooth.Calls);
+    }
+
+    [Fact]
     public async Task Mcp_connects_matching_device()
     {
         await McpCommand.ConnectAsync(_bluetooth, "buds4", TestContext.Current.CancellationToken);
