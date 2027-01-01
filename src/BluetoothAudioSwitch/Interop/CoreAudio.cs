@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace BluetoothAudioSwitch.Interop;
 
@@ -232,4 +233,31 @@ internal static class NativeMethods
 {
     [DllImport("ole32.dll")]
     public static extern int PropVariantClear(ref PropVariant value);
+
+    public const uint IoctlBthDisconnectDevice = 0x41000C;
+    public const int ErrorDeviceNotConnected = 1167;
+
+    /// <param name="findParams">BLUETOOTH_FIND_RADIO_PARAMS: a single DWORD holding its own size (4).</param>
+    [DllImport("bthprops.cpl", SetLastError = true)]
+    public static extern IntPtr BluetoothFindFirstRadio(
+        ref uint findParams,
+        out SafeFileHandle radio
+    );
+
+    [DllImport("bthprops.cpl")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool BluetoothFindRadioClose(IntPtr find);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool DeviceIoControl(
+        SafeFileHandle device,
+        uint controlCode,
+        ref ulong input,
+        uint inputSize,
+        IntPtr output,
+        uint outputSize,
+        out uint bytesReturned,
+        IntPtr overlapped
+    );
 }

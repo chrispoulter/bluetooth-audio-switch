@@ -68,7 +68,8 @@ Windows has no public "connect this Bluetooth device" API. `btaudio` uses the sa
 1. List the audio endpoints with Core Audio (`IMMDeviceEnumerator`), including disconnected ones.
 2. Follow each endpoint's topology to its kernel-streaming filter, and keep only the Bluetooth ones (`BTHENUM` / `BTHHFENUM`).
 3. Match endpoints to paired devices by container ID. Names and connection state come from `Windows.Devices.Enumeration`.
-4. Send `KSPROPERTY_ONESHOT_RECONNECT` or `KSPROPERTY_ONESHOT_DISCONNECT` (from `KSPROPSETID_BtAudio`) through `IKsControl`.
+4. To connect, send `KSPROPERTY_ONESHOT_RECONNECT` (from `KSPROPSETID_BtAudio`) through `IKsControl`.
+5. To disconnect, ask the Bluetooth radio to drop the link (`IOCTL_BTH_DISCONNECT_DEVICE`). The matching `KSPROPERTY_ONESHOT_DISCONNECT` is accepted but ignored on PCs with Bluetooth audio offload.
 
 Supports classic Bluetooth audio (A2DP / Hands-Free). Bluetooth LE Audio-only devices aren't supported.
 

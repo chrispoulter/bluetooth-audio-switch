@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using BluetoothAudioSwitch.Interop;
 using Serilog;
@@ -7,15 +9,16 @@ using WinRtBluetoothDevice = Windows.Devices.Bluetooth.BluetoothDevice;
 namespace BluetoothAudioSwitch.Bluetooth;
 
 /// <summary>
-/// Finds paired Bluetooth devices and (re)connects or disconnects their audio
-/// profiles using the Bluetooth audio kernel-streaming property set
-/// (KSPROPSETID_BtAudio ONESHOT_RECONNECT / ONESHOT_DISCONNECT) — the same
-/// mechanism Windows uses for the "Connect" button in Settings.
+/// Finds paired Bluetooth devices. Connects using the Bluetooth audio
+/// kernel-streaming property set (KSPROPSETID_BtAudio ONESHOT_RECONNECT) — the same
+/// mechanism Windows uses for the "Connect" button in Settings — and disconnects by
+/// asking the Bluetooth radio to drop the link.
 /// </summary>
 internal sealed class BluetoothAudioService : IBluetoothAudioService
 {
     private const string IsConnectedProperty = "System.Devices.Aep.IsConnected";
     private const string ContainerIdProperty = "System.Devices.Aep.ContainerId";
+    private const string AddressProperty = "System.Devices.Aep.DeviceAddress";
 
     // Resolved per call: Log.Logger is configured after this service is created.
     private static ILogger Logger => Log.ForContext<BluetoothAudioService>();
@@ -37,7 +40,7 @@ internal sealed class BluetoothAudioService : IBluetoothAudioService
         var paired = await DeviceInformation
             .FindAllAsync(
                 WinRtBluetoothDevice.GetDeviceSelectorFromPairingState(true),
-                [IsConnectedProperty, ContainerIdProperty],
+                [IsConnectedProperty, ContainerIdProperty, AddressProperty],
                 DeviceInformationKind.AssociationEndpoint
             )
             .AsTask(cancellationToken);
@@ -69,7 +72,15 @@ internal sealed class BluetoothAudioService : IBluetoothAudioService
                 deviceEndpoints.Count
             );
 
-            devices.Add(new PairedDevice(info.Name, isConnected, FilterIds(deviceEndpoints)));
+            // Formatted as "00:11:22:33:44:55".
+            var address =
+                info.Properties.TryGetValue(AddressProperty, out var a) && a is string s
+                    ? ulong.Parse(s.Replace(":", string.Empty), NumberStyles.HexNumber)
+                    : (ulong?)null;
+
+            devices.Add(
+                new PairedDevice(info.Name, isConnected, FilterIds(deviceEndpoints), address)
+            );
         }
 
         // Bluetooth audio endpoints whose container could not be matched to a paired
@@ -96,8 +107,55 @@ internal sealed class BluetoothAudioService : IBluetoothAudioService
     public void Connect(PairedDevice device) =>
         SendOneShot(device, KsBluetoothAudio.OneShotReconnect);
 
-    public void Disconnect(PairedDevice device) =>
-        SendOneShot(device, KsBluetoothAudio.OneShotDisconnect);
+    public void Disconnect(PairedDevice device)
+    {
+        // With Bluetooth audio offload, Windows accepts ONESHOT_DISCONNECT but ignores it,
+        // so it is only used when there is no address to give the radio.
+        if (device.Address is { } address)
+        {
+            DropLink(device.Name, address);
+        }
+        else
+        {
+            SendOneShot(device, KsBluetoothAudio.OneShotDisconnect);
+        }
+    }
+
+    private static void DropLink(string name, ulong address)
+    {
+        uint findParams = sizeof(uint);
+        var find = NativeMethods.BluetoothFindFirstRadio(ref findParams, out var radio);
+        using (radio)
+        {
+            if (find == IntPtr.Zero)
+            {
+                throw new BluetoothAudioException("No Bluetooth radio found. Is Bluetooth on?");
+            }
+
+            NativeMethods.BluetoothFindRadioClose(find);
+
+            var succeeded = NativeMethods.DeviceIoControl(
+                radio,
+                NativeMethods.IoctlBthDisconnectDevice,
+                ref address,
+                sizeof(ulong),
+                IntPtr.Zero,
+                0,
+                out _,
+                IntPtr.Zero
+            );
+
+            var error = succeeded ? 0 : Marshal.GetLastPInvokeError();
+            Logger.Information("Disconnect for {Device}: Win32 error {Error}", name, error);
+
+            if (error is not (0 or NativeMethods.ErrorDeviceNotConnected))
+            {
+                throw new BluetoothAudioException(
+                    $"Windows could not disconnect '{name}': {new Win32Exception(error).Message}"
+                );
+            }
+        }
+    }
 
     private static IReadOnlyList<string> FilterIds(IEnumerable<AudioEndpoint> endpoints) =>
         endpoints.Select(e => e.FilterId).Distinct(StringComparer.OrdinalIgnoreCase).ToList();

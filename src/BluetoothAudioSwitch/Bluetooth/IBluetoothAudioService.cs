@@ -4,10 +4,12 @@ namespace BluetoothAudioSwitch.Bluetooth;
 /// <param name="Name">Display name, e.g. "Chris's Buds4".</param>
 /// <param name="IsConnected">Whether the device is currently connected.</param>
 /// <param name="AudioFilterIds">Kernel-streaming filter IDs used to connect/disconnect audio. Empty for non-audio devices.</param>
+/// <param name="Address">Bluetooth address used to disconnect. Null if the endpoints could not be matched to a paired device.</param>
 internal sealed record PairedDevice(
     string Name,
     bool IsConnected,
-    IReadOnlyList<string> AudioFilterIds
+    IReadOnlyList<string> AudioFilterIds,
+    ulong? Address = null
 )
 {
     public bool IsAudio => AudioFilterIds.Count > 0;
