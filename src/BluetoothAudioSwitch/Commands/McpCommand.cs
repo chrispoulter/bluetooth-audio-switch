@@ -96,7 +96,7 @@ internal static class McpCommand
     )
     {
         var device = await InvokeAsync(bluetooth, name, bluetooth.Connect, cancellationToken);
-        return $"Connect request sent to {device.Name}. It can take a few seconds to connect.";
+        return $"Connecting to {device.Name}. No need to wait or check unless the user asks.";
     }
 
     internal static async Task<string> DisconnectAsync(
@@ -106,7 +106,10 @@ internal static class McpCommand
     )
     {
         var device = await InvokeAsync(bluetooth, name, bluetooth.Disconnect, cancellationToken);
-        return $"Disconnect request sent to {device.Name}. It can take a few seconds to disconnect.";
+
+        return device.Address is null
+            ? $"Disconnect request sent to {device.Name}."
+            : $"Disconnected {device.Name}.";
     }
 
     private static async Task<PairedDevice> InvokeAsync(
