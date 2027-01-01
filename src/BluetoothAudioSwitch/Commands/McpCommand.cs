@@ -16,7 +16,11 @@ internal static class McpCommand
             {
                 var options = new McpServerOptions
                 {
-                    ServerInfo = new() { Name = "btaudio", Version = "1.0.0" },
+                    ServerInfo = new()
+                    {
+                        Name = "btaudio",
+                        Version = typeof(McpCommand).Assembly.GetName().Version!.ToString(3),
+                    },
                     ToolCollection =
                     [
                         ListTool(bluetooth),
