@@ -124,6 +124,7 @@ internal static class McpCommand
     )
     {
         var error = new StringWriter();
+        
         var (device, _) = await AppCommands.FindDeviceAsync(
             bluetooth,
             name,
