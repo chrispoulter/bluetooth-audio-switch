@@ -3,11 +3,15 @@ using System.ComponentModel;
 using BluetoothAudioSwitch.Bluetooth;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
+using Serilog;
 
 namespace BluetoothAudioSwitch.Commands;
 
 internal static class McpCommand
 {
+    // Resolved per call: Log.Logger is configured after the commands are built.
+    private static ILogger Logger => Log.ForContext(typeof(McpCommand));
+
     public static Command Build(IBluetoothAudioService bluetooth)
     {
         var command = new Command("mcp", "Run as an MCP server for AI agents (stdio).");
@@ -62,6 +66,8 @@ internal static class McpCommand
             {
                 Name = "connect_device",
                 Description = "Connect a paired Bluetooth audio device to this PC.",
+                Destructive = false,
+                Idempotent = true,
             }
         );
 
@@ -75,6 +81,8 @@ internal static class McpCommand
             {
                 Name = "disconnect_device",
                 Description = "Disconnect a paired Bluetooth audio device from this PC.",
+                Destructive = false,
+                Idempotent = true,
             }
         );
 
@@ -99,7 +107,12 @@ internal static class McpCommand
         CancellationToken cancellationToken
     )
     {
-        var device = await InvokeAsync(bluetooth, name, bluetooth.Connect, cancellationToken);
+        var device = await InvokeAsync(
+            bluetooth,
+            name,
+            AppCommands.ConnectionAction.Connect,
+            cancellationToken
+        );
         return $"Connecting to {device.Name}. No need to wait or check unless the user asks.";
     }
 
@@ -109,7 +122,12 @@ internal static class McpCommand
         CancellationToken cancellationToken
     )
     {
-        var device = await InvokeAsync(bluetooth, name, bluetooth.Disconnect, cancellationToken);
+        var device = await InvokeAsync(
+            bluetooth,
+            name,
+            AppCommands.ConnectionAction.Disconnect,
+            cancellationToken
+        );
 
         return device.Address is null
             ? $"Disconnect request sent to {device.Name}. No need to wait or check unless the user asks."
@@ -119,7 +137,7 @@ internal static class McpCommand
     private static async Task<PairedDevice> InvokeAsync(
         IBluetoothAudioService bluetooth,
         string name,
-        Action<PairedDevice> action,
+        AppCommands.ConnectionAction action,
         CancellationToken cancellationToken
     )
     {
@@ -135,15 +153,23 @@ internal static class McpCommand
         if (device is null)
         {
             // McpException messages are passed on to the agent; other exceptions are hidden.
-            throw new McpException(error.ToString());
+            throw new McpException(error.ToString().TrimEnd());
         }
 
         try
         {
-            action(device);
+            if (action == AppCommands.ConnectionAction.Connect)
+            {
+                bluetooth.Connect(device);
+            }
+            else
+            {
+                bluetooth.Disconnect(device);
+            }
         }
         catch (BluetoothAudioException ex)
         {
+            Logger.Error(ex, "{Action} {Device} failed", action, device.Name);
             throw new McpException(ex.Message);
         }
 

@@ -192,6 +192,35 @@ public class AppCommandsTests
         Assert.Empty(_bluetooth.Calls);
     }
 
+    [Theory]
+    [InlineData("connect")]
+    [InlineData("disconnect")]
+    public async Task Mcp_reports_bluetooth_failure(string action)
+    {
+        _bluetooth.FailWith = "No Bluetooth radio found.";
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var ex = await Assert.ThrowsAsync<McpException>(() =>
+            action == "connect"
+                ? McpCommand.ConnectAsync(_bluetooth, "buds4", cancellationToken)
+                : McpCommand.DisconnectAsync(_bluetooth, "buds4", cancellationToken)
+        );
+
+        Assert.Equal("No Bluetooth radio found.", ex.Message);
+    }
+
+    [Fact]
+    public async Task Mcp_disconnect_without_address_reports_request_sent()
+    {
+        var result = await McpCommand.DisconnectAsync(
+            _bluetooth,
+            "kitchen",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.StartsWith("Disconnect request sent to Kitchen Speaker.", result);
+    }
+
     private async Task<(int ExitCode, string Output, string Error)> RunAsync(params string[] args)
     {
         var output = new StringWriter();
