@@ -55,7 +55,7 @@ internal static class AppCommands
             Description = "Device name (or a unique part of it), e.g. \"Chris's Buds4\".",
         };
 
-    internal static Command BuildList(IBluetoothAudioService bluetooth)
+    private static Command BuildList(IBluetoothAudioService bluetooth)
     {
         var all = new Option<bool>("--all", "-a")
         {
@@ -93,7 +93,7 @@ internal static class AppCommands
         return command;
     }
 
-    internal static Command BuildConnectionCommand(
+    private static Command BuildConnectionCommand(
         string name,
         string description,
         IBluetoothAudioService bluetooth,
@@ -147,7 +147,7 @@ internal static class AppCommands
         return command;
     }
 
-    internal static Command BuildShortcut(
+    private static Command BuildShortcut(
         IBluetoothAudioService bluetooth,
         IShortcutService shortcuts
     )
