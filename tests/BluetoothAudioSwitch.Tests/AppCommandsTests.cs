@@ -1,6 +1,7 @@
 using System.CommandLine;
 using BluetoothAudioSwitch.Bluetooth;
 using BluetoothAudioSwitch.Commands;
+using ModelContextProtocol;
 
 namespace BluetoothAudioSwitch.Tests;
 
@@ -146,6 +147,78 @@ public class AppCommandsTests
             ],
             _shortcuts.Created
         );
+    }
+
+    [Fact]
+    public async Task Mcp_lists_audio_devices_with_status()
+    {
+        var result = await McpCommand.ListAsync(_bluetooth, TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            "Chris's Buds4: Disconnected\nKitchen Speaker: Connected\nOffice Speaker: Disconnected",
+            result
+        );
+    }
+
+    [Fact]
+    public async Task Mcp_disconnects_matching_device()
+    {
+        await McpCommand.DisconnectAsync(
+            _bluetooth,
+            "kitchen",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(["disconnect Kitchen Speaker"], _bluetooth.Calls);
+    }
+
+    [Fact]
+    public async Task Mcp_connects_matching_device()
+    {
+        await McpCommand.ConnectAsync(_bluetooth, "buds4", TestContext.Current.CancellationToken);
+
+        Assert.Equal(["connect Chris's Buds4"], _bluetooth.Calls);
+    }
+
+    [Fact]
+    public async Task Mcp_reports_matches_for_ambiguous_name()
+    {
+        var ex = await Assert.ThrowsAsync<McpException>(() =>
+            McpCommand.ConnectAsync(_bluetooth, "speaker", TestContext.Current.CancellationToken)
+        );
+
+        Assert.Contains("Kitchen Speaker", ex.Message);
+        Assert.Contains("Office Speaker", ex.Message);
+        Assert.Empty(_bluetooth.Calls);
+    }
+
+    [Theory]
+    [InlineData("connect")]
+    [InlineData("disconnect")]
+    public async Task Mcp_reports_bluetooth_failure(string action)
+    {
+        _bluetooth.FailWith = "No Bluetooth radio found.";
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var ex = await Assert.ThrowsAsync<McpException>(() =>
+            action == "connect"
+                ? McpCommand.ConnectAsync(_bluetooth, "buds4", cancellationToken)
+                : McpCommand.DisconnectAsync(_bluetooth, "buds4", cancellationToken)
+        );
+
+        Assert.Equal("No Bluetooth radio found.", ex.Message);
+    }
+
+    [Fact]
+    public async Task Mcp_disconnect_without_address_reports_request_sent()
+    {
+        var result = await McpCommand.DisconnectAsync(
+            _bluetooth,
+            "kitchen",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.StartsWith("Disconnect request sent to Kitchen Speaker.", result);
     }
 
     private async Task<(int ExitCode, string Output, string Error)> RunAsync(params string[] args)

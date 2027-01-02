@@ -37,12 +37,13 @@ internal static class AppCommands
                 ConnectionAction.Disconnect
             ),
             BuildShortcut(bluetooth, shortcuts),
+            McpCommand.Build(bluetooth),
         };
 
         return root;
     }
 
-    private enum ConnectionAction
+    internal enum ConnectionAction
     {
         Connect,
         Disconnect,
@@ -223,7 +224,7 @@ internal static class AppCommands
         return command;
     }
 
-    private static async Task<(PairedDevice? Device, int ExitCode)> FindDeviceAsync(
+    internal static async Task<(PairedDevice? Device, int ExitCode)> FindDeviceAsync(
         IBluetoothAudioService bluetooth,
         string name,
         TextWriter error,
